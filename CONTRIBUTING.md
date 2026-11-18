@@ -145,7 +145,7 @@ builds refuse ad hoc signatures. See [Apple's notarization workflow](https://dev
 Before publishing, extract the final ZIP and verify the extracted app's strict
 code signature, stapled ticket, Gatekeeper acceptance, version, and architecture.
 Verify the public download's checksum after publishing. Update the
-[Homebrew cask](https://github.com/hewigovens/tap/blob/main/Casks/remote-launcher.rb)
+[Homebrew cask](https://github.com/hewigovens/homebrew-tap/blob/main/Casks/remote-launcher.rb)
 with the release URL and exact archive checksum, then run cask style/audit checks
 and test installation. The packaging script itself does not publish a GitHub
 release or submit to the Mac App Store.

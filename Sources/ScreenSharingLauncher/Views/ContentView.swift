@@ -86,33 +86,33 @@ struct ContentView: View {
                     if filtered.isEmpty { ContentUnavailableView.search(text: search) }
                 }
             }
-            Divider()
-            HStack {
-                if search.isEmpty {
-                    Text("^[\(store.machines.count) Mac](inflect: true)")
-                } else {
-                    Text("\(filtered.count) of ^[\(store.machines.count) Mac](inflect: true)")
+            if !search.isEmpty || windowCount > 0 {
+                Divider()
+                HStack {
+                    if !search.isEmpty {
+                        Text("\(filtered.count) of ^[\(store.machines.count) Mac](inflect: true)")
+                    }
+                    Spacer()
+                    if windowCount > 0 {
+                        Text("^[\(windowCount) window](inflect: true) open")
+                    }
                 }
-                Spacer()
-                if windowCount > 0 {
-                    Text("^[\(windowCount) window](inflect: true) open")
-                }
+                .font(.caption).foregroundStyle(.secondary)
+                .padding(.horizontal, 20).padding(.vertical, 8)
             }
-            .font(.caption).foregroundStyle(.secondary)
-            .padding(.horizontal, 20).padding(.vertical, 8)
         }
         .frame(minWidth: 520, minHeight: 280)
         .focusedSceneValue(\.launcherActions, actions)
-        .searchable(text: $search, prompt: "Find a Mac")
         .navigationTitle("Remote Launcher")
         .toolbar {
-            ToolbarItem {
+            ToolbarItem(placement: .primaryAction) {
                 Button("Add Mac", systemImage: "plus") { add() }
-                    .labelStyle(.titleAndIcon)
+                    .labelStyle(.iconOnly)
                     .disabled(store.loadError != nil || editor != nil)
                     .help("Add a Mac (⌘N)")
             }
         }
+        .searchable(text: $search, prompt: "Find a Mac")
         .sheet(item: $editor) { machine in
             MachineEditor(machine: machine, isNew: !store.machines.contains { $0.id == machine.id }) { try store.save($0) }
         }

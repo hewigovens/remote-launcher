@@ -45,15 +45,19 @@ brew upgrade --cask hewigovens/tap/remote-launcher
    port separately and omit `vnc://`. A username is optional. Link-local IPv6
    addresses may include an interface, such as `fe80::1%en0`.
 2. Choose one or two virtual displays and save.
-3. Double-click the Mac or click **Connect**, then authenticate in Screen Sharing.
-4. Click **Show** to bring an existing viewer forward; its row says
-   **Window open**. Use the row's **…** menu or right-click it to edit or remove
-   its saved entry. **Edit > Undo** restores a removed Mac.
+3. Hover over or select a row to reveal **Connect** and the **…** menu. Click
+   **Connect** or double-click the Mac, then authenticate in Screen Sharing.
+4. A green dot means only that the Mac’s viewer window is open. The window
+   can be open before authentication or when no stream is active. Hover over or
+   select that row and click **Show** to bring the viewer forward. Use **…** or
+   right-click the row to edit or remove the saved entry. **Edit > Undo**
+   restores a removed Mac.
 
-High Performance is the launch default. The footer shows saved-machine and
-open-viewer counts; an open viewer does not guarantee an authenticated or
-streaming connection. Quitting the launcher or removing a saved entry leaves
-Screen Sharing running.
+High Performance is the launch default. The footer appears only during a search
+or while viewer windows are open. It shows how many saved Macs match the search
+and, when applicable, how many viewer windows are open. Screen Sharing handles
+authentication and streaming. Quitting the launcher or removing a saved entry
+leaves Screen Sharing running.
 
 The menu bar lists your saved Macs. Select a Mac to connect or bring its existing
 viewer forward, or choose **Open Remote Launcher** to show the main window.

@@ -1,5 +1,6 @@
 import Foundation
 import AppKit
+import Carbon
 import Darwin
 import Testing
 @testable import ScreenSharingLauncher
@@ -118,6 +119,17 @@ struct LauncherTests {
         record.launchDate = identity.launchDate
         #expect(!identity.matches(record, executable: URL(fileURLWithPath: "/another/application")))
         #expect(ProcessIdentity.read(-1) == nil)
+    }
+
+    @Test func viewerReceivesTheConnectionFileAsAnOpenDocumentsEvent() throws {
+        let file = URL(fileURLWithPath: "/tmp/Office #1.vncloc")
+        let configuration = SystemScreenSharingClient.launchConfiguration(for: file)
+        let event = try #require(configuration.appleEvent)
+        #expect(event.eventClass == AEEventClass(kCoreEventClass))
+        #expect(event.eventID == AEEventID(kAEOpenDocuments))
+        let documents = try #require(event.paramDescriptor(forKeyword: AEKeyword(keyDirectObject)))
+        #expect(documents.numberOfItems == 1)
+        #expect(documents.atIndex(1)?.fileURLValue == file)
     }
 
     @Test func connectionDocumentRequestsHighPerformanceWithoutPassword() throws {

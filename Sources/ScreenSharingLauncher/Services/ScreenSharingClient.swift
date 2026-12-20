@@ -13,14 +13,30 @@ protocol ScreenSharingClient {
 struct SystemScreenSharingClient: ScreenSharingClient {
     private let applicationURL = URL(fileURLWithPath: "/System/Applications/Utilities/Screen Sharing.app")
 
+    static func launchConfiguration(for document: URL) -> NSWorkspace.OpenConfiguration {
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.createsNewApplicationInstance = true
+        configuration.arguments = ["-NSQuitAlwaysKeepsWindows", "NO"]
+        // LaunchServices unwraps .vncloc into a bare URL when opened via open(_:withApplicationAt:).
+        // Deliver the file itself so Screen Sharing reads its restoration attributes.
+        let event = NSAppleEventDescriptor(
+            eventClass: AEEventClass(kCoreEventClass), eventID: AEEventID(kAEOpenDocuments),
+            targetDescriptor: nil, returnID: AEReturnID(kAutoGenerateReturnID),
+            transactionID: AETransactionID(kAnyTransactionID)
+        )
+        let files = NSAppleEventDescriptor.list()
+        files.insert(NSAppleEventDescriptor(fileURL: document), at: 1)
+        event.setParam(files, forKeyword: AEKeyword(keyDirectObject))
+        configuration.appleEvent = event
+        return configuration
+    }
+
     func launch(document: URL, endpointKey: String) async throws -> SessionRecord {
         guard FileManager.default.fileExists(atPath: applicationURL.path) else {
             throw LauncherError("Screen Sharing couldn’t be found in /System/Applications/Utilities.")
         }
-        let configuration = NSWorkspace.OpenConfiguration()
-        configuration.createsNewApplicationInstance = true
-        configuration.arguments = ["-NSQuitAlwaysKeepsWindows", "NO"]
-        let application = try await NSWorkspace.shared.open([document], withApplicationAt: applicationURL, configuration: configuration)
+        let configuration = Self.launchConfiguration(for: document)
+        let application = try await NSWorkspace.shared.openApplication(at: applicationURL, configuration: configuration)
         guard let identity = ProcessIdentity.read(application.processIdentifier) else {
             throw LauncherError("Screen Sharing quit before its process could be tracked. Try connecting again.")
         }

@@ -78,9 +78,16 @@ and HDR belong to Screen Sharing.
 
 The launcher creates a `.vncloc` document with
 `quality=high&numVirtualDisplays=1` (or `2`) and matching restoration attributes.
-Both query options are necessary to skip Screen Sharing's type chooser. It opens
-the document with `NSWorkspace.OpenConfiguration.createsNewApplicationInstance`,
-then records the viewer's process identity for reuse.
+Both query options are necessary to skip Screen Sharing's type chooser.
+The launcher starts a new instance with an explicit Open Documents Apple event
+(`aevt/odoc`) and records the viewer's process identity for reuse. Opening the
+file through the workspace URL API can produce a `GURL` event that drops the
+restoration attributes, including Dynamic Resolution for one virtual display.
+
+On Screen Sharing 7.1 (macOS 27.3), the viewer may defer Dynamic Resolution
+until video setup completes. To verify a change, start a fresh single-display
+connection, wait for video, then resize the window and check that the remote
+display resolution follows it. Reusing an open viewer skips document loading.
 
 These connection-format options are **undocumented Apple behavior**, validated
 against Screen Sharing 7.0 (776.27) on macOS 27. Future macOS versions may require

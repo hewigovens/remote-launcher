@@ -13,6 +13,9 @@ struct ConnectionDocument {
             "restorationAttributes": [
                 "targetAddress": address,
                 "displayType": machine.virtualDisplays,
+                // Screen Sharing 7.1 treats missing quality as 0. The sentinel 6
+                // leaves the viewer's default quality intact during restoration.
+                "quality": 6,
                 "dynamicResolution": machine.virtualDisplays == 1,
             ],
         ]

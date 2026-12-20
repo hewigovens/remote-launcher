@@ -8,21 +8,47 @@ struct LauncherSettingsView: View {
     var body: some View {
         Form {
             // Disable whichever switch would hide the last way to reach the launcher.
-            Toggle(isOn: $showInDock) {
-                Label("Show in Dock", systemImage: "dock.rectangle")
-            }
+            visibilityToggle(
+                "Show in Dock", systemImage: "dock.rectangle", isOn: $showInDock,
+                detail: showInMenuBar ? "Reopen the main window from the Dock."
+                    : "Show the menu bar item to hide this icon."
+            )
             .disabled(!showInMenuBar)
-            .help(showInMenuBar ? "Keep Remote Launcher in the Dock" : "Show the menu bar item before hiding the Dock icon")
-            Toggle(isOn: $showInMenuBar) {
-                Label("Show in menu bar", systemImage: "menubar.rectangle")
-            }
+
+            visibilityToggle(
+                "Show in menu bar", systemImage: "menubar.rectangle", isOn: $showInMenuBar,
+                detail: showInDock ? "Connect to saved Macs from the menu bar."
+                    : "Show the Dock icon to hide this item."
+            )
             .disabled(!showInDock)
-            .help(showInDock ? "Connect to your saved Macs from the menu bar" : "Show the Dock icon before hiding the menu bar item")
         }
         .formStyle(.grouped)
         .background(SettingsFocusReset())
         .scrollDisabled(true)
-        .frame(width: 420, height: 112)
+        .frame(width: 420, height: 156)
+    }
+
+    private func visibilityToggle(
+        _ title: LocalizedStringKey, systemImage: String, isOn: Binding<Bool>, detail: LocalizedStringKey
+    ) -> some View {
+        Toggle(isOn: isOn) {
+            HStack(spacing: 10) {
+                Image(systemName: systemImage)
+                    .font(.title3)
+                    .foregroundStyle(Color.accentColor)
+                    .frame(width: 24)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                    Text(detail)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .padding(.vertical, 2)
+        }
+        .accessibilityLabel(Text(title))
+        .accessibilityHint(Text(detail))
+        .help(Text(detail))
     }
 }
 

@@ -37,12 +37,16 @@ archive_app() {
 
 archive_app
 if [[ "$MODE" == --notarize ]]; then
+  credentials=(--keychain-profile "$NOTARY_PROFILE")
+  if [[ -n "${NOTARY_KEYCHAIN:-}" ]]; then
+    credentials+=(--keychain "$NOTARY_KEYCHAIN")
+  fi
   result="$RELEASE_DIR/notarization.json"
-  xcrun notarytool submit "$ZIP_PATH" --keychain-profile "$NOTARY_PROFILE" \
+  xcrun notarytool submit "$ZIP_PATH" "${credentials[@]}" \
     --wait --timeout 10m --output-format json >"$result"
   status="$(plutil -extract status raw -o - "$result")"
   submission_id="$(plutil -extract id raw -o - "$result")"
-  xcrun notarytool log "$submission_id" --keychain-profile "$NOTARY_PROFILE" \
+  xcrun notarytool log "$submission_id" "${credentials[@]}" \
     "$RELEASE_DIR/notarization-log.json"
   if [[ "$status" != Accepted ]]; then
     echo "Notarization status: $status. See $RELEASE_DIR/notarization-log.json." >&2

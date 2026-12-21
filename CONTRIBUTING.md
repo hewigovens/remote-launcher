@@ -144,6 +144,21 @@ stored in Keychain. Replace `remote-launcher` with your configured profile name:
 NOTARY_PROFILE=remote-launcher ./script/package_release.sh --notarize
 ```
 
+By default, `notarytool` uses the data protection keychain. To use a separate
+file-based keychain, set `NOTARY_KEYCHAIN` to its path for both submission and
+log retrieval. Store the profile there once using Apple's interactive prompt.
+
+```sh
+export NOTARY_KEYCHAIN="$HOME/Library/Keychains/release-notary.keychain-db"
+xcrun notarytool store-credentials notarytool --keychain "$NOTARY_KEYCHAIN"
+xcrun notarytool history --keychain-profile notarytool --keychain "$NOTARY_KEYCHAIN"
+./script/package_release.sh --notarize
+```
+
+The file-based keychain must exist and be unlocked. If needed, run
+`security unlock-keychain "$NOTARY_KEYCHAIN"` interactively. Code signing
+still requires access to the Developer ID private key.
+
 The script validates signing, submits and downloads the notary log, staples and
 validates the ticket, checks Gatekeeper, then recreates the ZIP and its SHA-256.
 Artifacts and notarization responses are written to `dist/release/`. Keep a

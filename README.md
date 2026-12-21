@@ -41,7 +41,14 @@ brew upgrade --cask hewigovens/tap/remote-launcher
 
 ## Get started
 
-1. Choose **Add Mac** and enter a name and host name or IP address. Enter the
+Click **+** and choose a service under **Nearby Macs** to save it with one
+virtual display. The list skips this Mac and Macs you’ve already saved.
+Adding a Mac doesn’t start a connection. Check the address before
+adding it, since other VNC servers can also advertise via Bonjour.
+
+To add a Mac manually and connect:
+
+1. Choose **+ > Add Manually…** (⌘N) and enter a name and host name or IP address. Enter the
    port separately and omit `vnc://`. A username is optional. Link-local IPv6
    addresses may include an interface, such as `fe80::1%en0`.
 2. Choose one or two virtual displays and save.
@@ -72,6 +79,11 @@ share copied items in both directions. Turn it off in Remote Launcher settings
 before connecting if you want to keep your clipboard separate. For an open
 viewer, use **Edit > Use Shared Clipboard** in Screen Sharing.
 
+**Use Dynamic Resolution** is on by default for new viewers with one virtual
+display. Screen Sharing adjusts the remote resolution as you resize the window.
+Turn it off before connecting to keep the resolution fixed. This setting leaves
+open viewers and two-display connections unchanged.
+
 | Shortcut | Action |
 | --- | --- |
 | ⌘N | Add a Mac |
@@ -88,7 +100,7 @@ Commands are also available in the File and Connection menus.
 network and shows a MacBook, Mac mini, Mac Studio, iMac, or Mac Pro icon.
 Last-known models are saved so icons remain available offline.
 
-Allow Local Network access if macOS requests it for automatic icons. Discovery
+Allow Local Network access if macOS requests it for Nearby Macs and automatic icons. Discovery
 requires no SSH or password. If discovery is unavailable across a VPN/subnet, or
 a model is unknown, choose **Mac type** in the editor to set an icon manually.
 Automatic falls back to a generic Mac icon.

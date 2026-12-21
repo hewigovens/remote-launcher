@@ -5,8 +5,10 @@ struct ContentView: View {
     @Environment(\.undoManager) private var undoManager
     let store: MachineStore
     @Bindable var connections: SessionCoordinator
+    let discovery: MachineDiscovery
     @State private var selection: Machine.ID?
     @State private var search = ""
+    @State private var searchField = NSSearchField()
     @State private var editor: Machine?
     @State private var errorMessage: String?
 
@@ -18,6 +20,7 @@ struct ContentView: View {
     private var actions: LauncherActions {
         let machine = editor == nil ? selected : nil
         return LauncherActions(
+            find: editor == nil ? { searchField.selectText(nil) } : nil,
             add: editor == nil && store.loadError == nil ? { add() } : nil,
             open: machine.flatMap { machine in
                 connections.opening.contains(machine.endpointKey) ? nil : { open(machine) }
@@ -106,13 +109,34 @@ struct ContentView: View {
         .navigationTitle("Remote Launcher")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button("Add Mac", systemImage: "plus") { add() }
-                    .labelStyle(.iconOnly)
-                    .disabled(store.loadError != nil || editor != nil)
-                    .help("Add a Mac (⌘N)")
+                MachineSearchField(field: searchField, text: $search)
+                    .frame(minWidth: 150, idealWidth: 208, maxWidth: 320)
+            }
+            ToolbarItem(placement: .primaryAction) {
+                Menu("Add Mac", systemImage: "plus") {
+                    Button("Add Manually…") { add() }
+                    Section("Nearby Macs") {
+                        let nearby = discovery.nearby(excluding: store.machines)
+                        if discovery.unavailable {
+                            Text("Local network discovery unavailable")
+                        } else if nearby.isEmpty {
+                            Text("No new Macs found")
+                        }
+                        ForEach(nearby, id: \.endpointKey) { machine in
+                            Button {
+                                addNearby(machine)
+                            } label: {
+                                Label("\(machine.name) — \(machine.address)", systemImage: machine.kind.symbolName)
+                            }
+                        }
+                    }
+                }
+                .menuIndicator(.hidden)
+                .labelStyle(.iconOnly)
+                .disabled(store.loadError != nil || editor != nil)
+                .help("Add a Mac")
             }
         }
-        .searchable(text: $search, prompt: "Find a Mac")
         .sheet(item: $editor) { machine in
             MachineEditor(machine: machine, isNew: !store.machines.contains { $0.id == machine.id }) { try store.save($0) }
         }
@@ -124,6 +148,14 @@ struct ContentView: View {
         } message: { Text(errorMessage ?? connections.errorMessage ?? "") }
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didTerminateApplicationNotification)) { _ in connections.refresh() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in connections.refresh() }
+    }
+
+    private func addNearby(_ machine: Machine) {
+        do {
+            try store.save(machine)
+            search = ""
+            selection = machine.id
+        } catch { errorMessage = error.localizedDescription }
     }
 
     private func add() { editor = Machine(name: "", host: "") }
@@ -150,5 +182,36 @@ struct ContentView: View {
             undoManager?.registerUndo(withTarget: store) { _ in remove(machine) }
             undoManager?.setActionName("Remove “\(machine.name)”")
         } catch { errorMessage = "Couldn’t restore \(machine.name). \(error.localizedDescription)" }
+    }
+}
+
+private struct MachineSearchField: NSViewRepresentable {
+    let field: NSSearchField
+    @Binding var text: String
+
+    func makeNSView(context: Context) -> NSSearchField {
+        let prompt = String(localized: "Find a Mac")
+        field.placeholderString = prompt
+        field.setAccessibilityLabel(prompt)
+        field.sendsSearchStringImmediately = true
+        field.delegate = context.coordinator
+        return field
+    }
+
+    func updateNSView(_ field: NSSearchField, context: Context) {
+        if field.stringValue != text { field.stringValue = text }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(text: $text) }
+
+    final class Coordinator: NSObject, NSSearchFieldDelegate {
+        @Binding var text: String
+
+        init(text: Binding<String>) { _text = text }
+
+        func controlTextDidChange(_ notification: Notification) {
+            guard let field = notification.object as? NSSearchField else { return }
+            text = field.stringValue
+        }
     }
 }

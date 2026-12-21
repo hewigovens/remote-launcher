@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct LauncherActions {
+    var find: (() -> Void)?
     var add: (() -> Void)?
     var open: (() -> Void)?
     var edit: (() -> Void)?
@@ -27,6 +28,11 @@ struct LauncherCommands: Commands {
             Button("Add Mac…") { actions?.add?() }
                 .keyboardShortcut("n")
                 .disabled(actions?.add == nil)
+        }
+        CommandGroup(after: .textEditing) {
+            Button("Find a Mac") { actions?.find?() }
+                .keyboardShortcut("f")
+                .disabled(actions?.find == nil)
         }
         CommandMenu("Connection") {
             Button(actions?.hasOpenWindow == true ? "Show Screen Sharing Window" : "Connect") { actions?.open?() }

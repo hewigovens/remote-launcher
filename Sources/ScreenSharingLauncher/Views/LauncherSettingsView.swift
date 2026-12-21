@@ -5,6 +5,7 @@ struct LauncherSettingsView: View {
     @AppStorage(LauncherPreferences.showInDockKey) private var showInDock = true
     @AppStorage(LauncherPreferences.showInMenuBarKey) private var showInMenuBar = true
     @AppStorage(LauncherPreferences.sharedClipboardKey) private var sharedClipboard = true
+    @AppStorage(LauncherPreferences.dynamicResolutionKey) private var dynamicResolution = true
 
     var body: some View {
         Form {
@@ -28,12 +29,18 @@ struct LauncherSettingsView: View {
                     "Use Shared Clipboard", systemImage: "doc.on.clipboard", isOn: $sharedClipboard,
                     detail: "Copy between Macs in new sessions."
                 )
+
+                settingsToggle(
+                    "Use Dynamic Resolution", systemImage: "arrow.up.left.and.arrow.down.right",
+                    isOn: $dynamicResolution,
+                    detail: "Match one virtual display to the window size."
+                )
             }
         }
         .formStyle(.grouped)
         .background(SettingsFocusReset())
         .scrollDisabled(true)
-        .frame(width: 420, height: 222)
+        .frame(width: 420, height: 280)
     }
 
     private func settingsToggle(

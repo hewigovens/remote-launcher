@@ -40,8 +40,12 @@ final class SessionCoordinator {
             }
             sessions.removeValue(forKey: key)
             let document = documentsDirectory.appendingPathComponent("\(machine.id.uuidString).vncloc")
-            let sharedClipboard = defaults.bool(forKey: LauncherPreferences.sharedClipboardKey)
-            try files.write(ConnectionDocument.data(for: machine, sharedClipboard: sharedClipboard), to: document)
+            let data = try ConnectionDocument.data(
+                for: machine,
+                sharedClipboard: defaults.bool(forKey: LauncherPreferences.sharedClipboardKey),
+                dynamicResolution: defaults.bool(forKey: LauncherPreferences.dynamicResolutionKey)
+            )
+            try files.write(data, to: document)
             let record = try await client.launch(document: document, endpointKey: key)
             sessions[key] = record
             // Keep the in-memory process even if persisting it fails: a retry must reuse it.

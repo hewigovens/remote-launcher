@@ -9,7 +9,7 @@ struct LauncherWindow: View {
     let discovery: MachineDiscovery
 
     var body: some View {
-        ContentView(store: store, connections: connections)
+        ContentView(store: store, connections: connections, discovery: discovery)
             .onAppear {
                 // Keep the scene action available after this window is closed.
                 // A fixed presentation value reuses an existing launcher window.

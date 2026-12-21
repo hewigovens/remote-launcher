@@ -4,10 +4,12 @@ enum LauncherPreferences {
     static let showInDockKey = "showInDock"
     static let showInMenuBarKey = "showInMenuBar"
     static let sharedClipboardKey = "useSharedClipboard"
+    static let dynamicResolutionKey = "useDynamicResolution"
 
     static func registerDefaults(in defaults: UserDefaults = .standard) {
         defaults.register(defaults: [
             sharedClipboardKey: true,
+            dynamicResolutionKey: true,
             showInDockKey: true,
             showInMenuBarKey: true,
         ])

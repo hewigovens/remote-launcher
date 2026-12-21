@@ -44,13 +44,52 @@ struct LauncherTests {
         #expect(MachineKind(modelIdentifier: "Mac99,1") == .mac)
     }
 
-    @Test func discoveryMatchesHostsAndPortsWithoutGuessingNames() {
-        let discovered = DiscoveredMac(hosts: ["office.local.", "192.0.2.10", "2001:db8::1"], port: 5900, modelIdentifier: "Mac16,11")
+    @Test func discoveryMatchesHostsAndPortsWithoutGuessingNames() throws {
+        let discovered = try #require(DiscoveredMac(
+            name: "Office", hostName: "office.local.", addresses: ["192.0.2.10", "2001:db8::1"], port: 5900
+        ))
         #expect(discovered.matches(Machine(name: "Any Name", host: "OFFICE.local")))
         #expect(discovered.matches(Machine(name: "Other", host: "192.0.2.10")))
         #expect(discovered.matches(Machine(name: "IPv6", host: "2001:0db8:0000:0000:0000:0000:0000:0001")))
         #expect(!discovered.matches(Machine(name: "Office", host: "other.local")))
         #expect(!discovered.matches(Machine(name: "Forwarded", host: "192.0.2.10", port: 5901)))
+    }
+
+    @Test func nearbyMacsExcludeThisMacAcrossPortsButKeepNamesakes() throws {
+        let local = try #require(DiscoveredMac(
+            name: "Office", hostName: "alias.local.", addresses: ["192.0.2.1", "2001:db8::1"], port: 5901
+        ))
+        let byName = try #require(DiscoveredMac(name: "Desktop", hostName: "ME.local.", addresses: [], port: 5900))
+        let remote = try #require(DiscoveredMac(
+            name: "Office", hostName: "remote.local.", addresses: ["192.0.2.2"], port: 5901
+        ))
+        let nearby = DiscoveredMac.nearby(
+            [local, byName, remote], excluding: [], localHosts: ["me.local", "2001:db8::1"]
+        )
+        #expect(nearby == [remote.machine])
+    }
+
+    @Test func nearbyMacsExcludeSavedAliasesAndReappearAfterRemoval() throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        let store = MachineStore(files: fixture.files)
+        let studio = try #require(DiscoveredMac(
+            name: "Studio", hostName: "studio.local.", addresses: ["192.0.2.2"], port: 5901
+        ))
+        let alias = try #require(DiscoveredMac(name: "Mirror", hostName: nil, addresses: ["192.0.2.2"], port: 5901))
+        let services = [studio, alias]
+        try store.save(Machine(name: "Studio", host: "192.0.2.2"))
+        let nearby = DiscoveredMac.nearby(services, excluding: store.machines)
+        #expect(nearby.count == 1)
+        let mac = try #require(nearby.first)
+        #expect(mac.address == "studio.local:5901")
+        try store.save(mac)
+        let restored = MachineStore(files: fixture.files)
+        #expect(DiscoveredMac.nearby(services, excluding: restored.machines).isEmpty)
+        try restored.remove(mac.id)
+        #expect(DiscoveredMac.nearby(services, excluding: restored.machines).count == 1)
+        #expect(DiscoveredMac.nearby(services, excluding: [alias.machine]).isEmpty)
+        #expect(DiscoveredMac(name: "Bad", hostName: nil, addresses: [], port: 5900) == nil)
     }
 
     @Test func discoveredModelsSurviveEditingAndResetWhenAddressChanges() throws {
@@ -59,7 +98,12 @@ struct LauncherTests {
         let store = MachineStore(files: fixture.files)
         var editorSnapshot = Machine(name: "Office", host: "office.local")
         try store.save(editorSnapshot)
-        try store.applyDiscovery(DiscoveredMac(hosts: ["office.local"], port: 5900, modelIdentifier: "Mac14,14"))
+        let discovered = try #require(DiscoveredMac(
+            name: "Studio", hostName: "office.local", addresses: [], port: 5900, modelIdentifier: "Mac14,14"
+        ))
+        try store.applyDiscovery(discovered)
+        let missingModel = try #require(DiscoveredMac(name: "Studio", hostName: "office.local", addresses: [], port: 5900))
+        try store.applyDiscovery(missingModel)
         editorSnapshot.name = "Work"
         editorSnapshot.kindOverride = .macMini
         try store.save(editorSnapshot)
@@ -134,7 +178,7 @@ struct LauncherTests {
 
     @Test func connectionDocumentRequestsHighPerformanceWithoutPassword() throws {
         let machine = Machine(name: "Office", host: "office.local", username: "a user@work", virtualDisplays: 2)
-        let data = try ConnectionDocument.data(for: machine, sharedClipboard: true)
+        let data = try ConnectionDocument.data(for: machine, sharedClipboard: true, dynamicResolution: true)
         let plist = try #require(PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any])
         let urlString = try #require(plist["URL"] as? String)
         let url = try #require(URL(string: urlString))
@@ -149,7 +193,9 @@ struct LauncherTests {
         #expect(attributes["autoClipboard"] as? Bool == true)
         #expect(attributes["dynamicResolution"] as? Bool == false)
         #expect(attributes["targetAddress"] as? String == url.absoluteString)
-        let single = try ConnectionDocument.data(for: Machine(name: "One", host: "one.local"), sharedClipboard: false)
+        let single = try ConnectionDocument.data(
+            for: Machine(name: "One", host: "one.local"), sharedClipboard: false, dynamicResolution: true
+        )
         let singlePlist = try #require(PropertyListSerialization.propertyList(from: single, format: nil) as? [String: Any])
         let singleAttributes = try #require(singlePlist["restorationAttributes"] as? [String: Any])
         #expect(singleAttributes["displayType"] as? Int == 1)
@@ -181,7 +227,7 @@ struct LauncherTests {
         #expect(Machine(name: "Two", host: "two.local", virtualDisplays: 2).displayDescription == "2 displays")
     }
 
-    @Test func sharedClipboardPreferenceAppliesOnlyToFreshViewers() async throws {
+    @Test func viewerPreferencesApplyOnlyToFreshViewers() async throws {
         let fixture = try Fixture()
         let suite = UUID().uuidString
         let defaults = try #require(UserDefaults(suiteName: suite))
@@ -194,23 +240,33 @@ struct LauncherTests {
         let coordinator = SessionCoordinator(client: client, files: fixture.files, defaults: defaults)
         let machine = Machine(name: "Office", host: "office.local")
 
-        func clipboardFlag() throws -> Bool? {
+        func flag(_ key: String) throws -> Bool? {
             let file = try #require(client.launches.last?.document)
             let data = try Data(contentsOf: file)
             let plist = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
-            return (plist?["restorationAttributes"] as? [String: Any])?["autoClipboard"] as? Bool
+            return (plist?["restorationAttributes"] as? [String: Any])?[key] as? Bool
         }
 
         await coordinator.open(machine)
-        #expect(try clipboardFlag() == true)
+        #expect(try flag("autoClipboard") == true)
+        #expect(try flag("dynamicResolution") == true)
         defaults.set(false, forKey: LauncherPreferences.sharedClipboardKey)
+        defaults.set(false, forKey: LauncherPreferences.dynamicResolutionKey)
         await coordinator.open(machine)
         #expect(client.launches.count == 1)
-        #expect(try clipboardFlag() == true)
+        #expect(try flag("autoClipboard") == true)
+        #expect(try flag("dynamicResolution") == true)
 
         client.live.removeAll()
         await coordinator.open(machine)
-        #expect(try clipboardFlag() == false)
+        #expect(try flag("dynamicResolution") == false)
+        #expect(try flag("autoClipboard") == false)
+
+        defaults.set(true, forKey: LauncherPreferences.dynamicResolutionKey)
+        client.live.removeAll()
+        await coordinator.open(machine)
+        #expect(try flag("autoClipboard") == false)
+        #expect(try flag("dynamicResolution") == true)
     }
 
     @Test func removedMacsLoseTheirConnectionDocuments() async throws {

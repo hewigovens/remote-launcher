@@ -49,12 +49,12 @@ final class MachineStore {
     }
 
     func applyDiscovery(_ discovered: DiscoveredMac) throws {
-        guard loadError == nil else { return }
+        guard loadError == nil, let model = discovered.machine.modelIdentifier else { return }
         var updated = machines
         var changed = false
         for index in updated.indices where discovered.matches(updated[index]) {
-            guard updated[index].modelIdentifier != discovered.modelIdentifier else { continue }
-            updated[index].modelIdentifier = discovered.modelIdentifier
+            guard updated[index].modelIdentifier != model else { continue }
+            updated[index].modelIdentifier = model
             changed = true
         }
         if changed { try persist(updated) }

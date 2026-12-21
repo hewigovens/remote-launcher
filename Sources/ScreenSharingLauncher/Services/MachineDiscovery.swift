@@ -1,19 +1,30 @@
 import Darwin
 import Foundation
 import OSLog
+import Observation
+import SystemConfiguration
 
-@MainActor
+@MainActor @Observable
 final class MachineDiscovery: NSObject, @preconcurrency NetServiceBrowserDelegate, @preconcurrency NetServiceDelegate {
     private struct Candidate {
         var service: NetService
         var info: NetService
         var modelIdentifier: String?
+        var resolved: DiscoveredMac?
     }
 
     private let browser = NetServiceBrowser()
     private var candidates: [String: Candidate] = [:]
+    private(set) var unavailable = false
+
     private var store: MachineStore?
     private let logger = Logger(subsystem: "dev.hewig.ScreenSharingLauncher", category: "discovery")
+
+    func nearby(excluding saved: [Machine]) -> [Machine] {
+        DiscoveredMac.nearby(
+            candidates.values.compactMap(\.resolved), excluding: saved, localHosts: Self.localHosts()
+        )
+    }
 
     func start(store: MachineStore) {
         guard self.store == nil else { return }
@@ -33,11 +44,12 @@ final class MachineDiscovery: NSObject, @preconcurrency NetServiceBrowserDelegat
     }
 
     func netServiceBrowser(_ browser: NetServiceBrowser, didNotSearch errorDict: [String: NSNumber]) {
+        unavailable = true
         logger.info("Bonjour discovery is unavailable; saved and manual icons remain available.")
     }
 
     func netServiceBrowser(_ browser: NetServiceBrowser, didFind service: NetService, moreComing: Bool) {
-        let key = service.domain + service.type + service.name
+        let key = service.discoveryKey
         guard candidates[key] == nil else { return }
         let info = NetService(domain: service.domain, type: "_device-info._tcp.", name: service.name)
         candidates[key] = Candidate(service: service, info: info)
@@ -50,7 +62,7 @@ final class MachineDiscovery: NSObject, @preconcurrency NetServiceBrowserDelegat
     }
 
     func netServiceBrowser(_ browser: NetServiceBrowser, didRemove service: NetService, moreComing: Bool) {
-        let key = service.domain + service.type + service.name
+        let key = service.discoveryKey
         guard let candidate = candidates.removeValue(forKey: key) else { return }
         candidate.service.stop()
         candidate.info.stopMonitoring()
@@ -73,15 +85,36 @@ final class MachineDiscovery: NSObject, @preconcurrency NetServiceBrowserDelegat
     }
 
     private func apply(_ candidate: Candidate) {
-        guard let model = candidate.modelIdentifier, let store else { return }
-        var hosts = Set((candidate.service.addresses ?? []).compactMap(Self.numericHost))
-        if let hostName = candidate.service.hostName { hosts.insert(hostName) }
-        guard !hosts.isEmpty else { return }
+        let service = candidate.service
+        guard let discovered = DiscoveredMac(
+            name: service.name, hostName: service.hostName,
+            addresses: Set((service.addresses ?? []).compactMap(Self.numericHost)),
+            port: service.port, modelIdentifier: candidate.modelIdentifier
+        ) else { return }
+        candidates[service.discoveryKey]?.resolved = discovered
         do {
-            try store.applyDiscovery(DiscoveredMac(hosts: hosts, port: candidate.service.port, modelIdentifier: model))
+            try store?.applyDiscovery(discovered)
         } catch {
             logger.error("Couldn’t save discovered Mac models: \(error.localizedDescription, privacy: .private)")
         }
+    }
+
+    // Read current interfaces so a network change doesn't leave stale exclusions.
+    private static func localHosts() -> Set<String> {
+        var hosts: Set<String> = ["localhost", "127.0.0.1", "::1"]
+        if let name = SCDynamicStoreCopyLocalHostName(nil) as String? {
+            hosts.insert(name.lowercased() + ".local")
+        }
+        var interfaces: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&interfaces) == 0, let first = interfaces else { return hosts }
+        defer { freeifaddrs(first) }
+        for entry in sequence(first: first, next: { $0.pointee.ifa_next }) {
+            guard let address = entry.pointee.ifa_addr,
+                  address.pointee.sa_family == AF_INET || address.pointee.sa_family == AF_INET6 else { continue }
+            let data = Data(bytes: address, count: Int(address.pointee.sa_len))
+            if let host = numericHost(data) { hosts.insert(host) }
+        }
+        return hosts
     }
 
     private static func numericHost(_ data: Data) -> String? {
@@ -95,4 +128,8 @@ final class MachineDiscovery: NSObject, @preconcurrency NetServiceBrowserDelegat
             return String(decoding: host.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
         }
     }
+}
+
+private extension NetService {
+    var discoveryKey: String { domain + type + name }
 }

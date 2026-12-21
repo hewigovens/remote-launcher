@@ -83,7 +83,7 @@ The launcher starts a new instance with an explicit Open Documents Apple event
 (`aevt/odoc`) and records the viewer's process identity for reuse. Opening the
 file through the workspace URL API can produce a `GURL` event that drops the
 restoration attributes, including Dynamic Resolution for one virtual display
-and `autoClipboard` for both display counts. Read the clipboard preference
+and `autoClipboard` for both display counts. Read both preferences
 when creating the document. Screen Sharing handles the clipboard itself.
 
 On Screen Sharing 7.1 (macOS 27.3), the viewer may defer Dynamic Resolution

@@ -1,7 +1,7 @@
 import Foundation
 
 struct ConnectionDocument {
-    static func data(for machine: Machine, sharedClipboard: Bool) throws -> Data {
+    static func data(for machine: Machine, sharedClipboard: Bool, dynamicResolution: Bool) throws -> Data {
         let machine = try machine.validated()
         let address = try machine.connectionURL.absoluteString
         // Match Screen Sharing 7's exported restoration state, alongside the URL's
@@ -17,7 +17,7 @@ struct ConnectionDocument {
                 // leaves the viewer's default quality intact during restoration.
                 "quality": 6,
                 "autoClipboard": sharedClipboard,
-                "dynamicResolution": machine.virtualDisplays == 1,
+                "dynamicResolution": dynamicResolution && machine.virtualDisplays == 1,
             ],
         ]
         return try PropertyListSerialization.data(fromPropertyList: document, format: .xml, options: 0)

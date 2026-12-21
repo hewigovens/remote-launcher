@@ -67,6 +67,11 @@ Open **Remote Launcher > Settings…** (⌘,) to turn **Show in Dock** or
 also has a **Show in Dock** switch. Your choices are saved between launches.
 Closing the main window leaves the app running.
 
+**Use Shared Clipboard** is on by default for new viewers. Screen Sharing can
+share copied items in both directions. Turn it off in Remote Launcher settings
+before connecting if you want to keep your clipboard separate. For an open
+viewer, use **Edit > Use Shared Clipboard** in Screen Sharing.
+
 | Shortcut | Action |
 | --- | --- |
 | ⌘N | Add a Mac |

@@ -4,31 +4,39 @@ import SwiftUI
 struct LauncherSettingsView: View {
     @AppStorage(LauncherPreferences.showInDockKey) private var showInDock = true
     @AppStorage(LauncherPreferences.showInMenuBarKey) private var showInMenuBar = true
+    @AppStorage(LauncherPreferences.sharedClipboardKey) private var sharedClipboard = true
 
     var body: some View {
         Form {
             // Disable whichever switch would hide the last way to reach the launcher.
-            visibilityToggle(
+            settingsToggle(
                 "Show in Dock", systemImage: "dock.rectangle", isOn: $showInDock,
                 detail: showInMenuBar ? "Reopen the main window from the Dock."
                     : "Show the menu bar item to hide this icon."
             )
             .disabled(!showInMenuBar)
 
-            visibilityToggle(
+            settingsToggle(
                 "Show in menu bar", systemImage: "menubar.rectangle", isOn: $showInMenuBar,
                 detail: showInDock ? "Connect to saved Macs from the menu bar."
                     : "Show the Dock icon to hide this item."
             )
             .disabled(!showInDock)
+
+            Section {
+                settingsToggle(
+                    "Use Shared Clipboard", systemImage: "doc.on.clipboard", isOn: $sharedClipboard,
+                    detail: "Copy between Macs in new sessions."
+                )
+            }
         }
         .formStyle(.grouped)
         .background(SettingsFocusReset())
         .scrollDisabled(true)
-        .frame(width: 420, height: 156)
+        .frame(width: 420, height: 222)
     }
 
-    private func visibilityToggle(
+    private func settingsToggle(
         _ title: LocalizedStringKey, systemImage: String, isOn: Binding<Bool>, detail: LocalizedStringKey
     ) -> some View {
         Toggle(isOn: isOn) {

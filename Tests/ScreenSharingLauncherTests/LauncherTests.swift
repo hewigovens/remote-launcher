@@ -134,7 +134,7 @@ struct LauncherTests {
 
     @Test func connectionDocumentRequestsHighPerformanceWithoutPassword() throws {
         let machine = Machine(name: "Office", host: "office.local", username: "a user@work", virtualDisplays: 2)
-        let data = try ConnectionDocument.data(for: machine)
+        let data = try ConnectionDocument.data(for: machine, sharedClipboard: true)
         let plist = try #require(PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any])
         let urlString = try #require(plist["URL"] as? String)
         let url = try #require(URL(string: urlString))
@@ -146,9 +146,10 @@ struct LauncherTests {
         #expect(query?.contains(URLQueryItem(name: "numVirtualDisplays", value: "2")) == true)
         let attributes = try #require(plist["restorationAttributes"] as? [String: Any])
         #expect(attributes["displayType"] as? Int == 2)
+        #expect(attributes["autoClipboard"] as? Bool == true)
         #expect(attributes["dynamicResolution"] as? Bool == false)
         #expect(attributes["targetAddress"] as? String == url.absoluteString)
-        let single = try ConnectionDocument.data(for: Machine(name: "One", host: "one.local"))
+        let single = try ConnectionDocument.data(for: Machine(name: "One", host: "one.local"), sharedClipboard: false)
         let singlePlist = try #require(PropertyListSerialization.propertyList(from: single, format: nil) as? [String: Any])
         let singleAttributes = try #require(singlePlist["restorationAttributes"] as? [String: Any])
         #expect(singleAttributes["displayType"] as? Int == 1)
@@ -178,6 +179,38 @@ struct LauncherTests {
     @Test func displayCountsUseInflectedPlurals() {
         #expect(Machine(name: "One", host: "one.local").displayDescription == "1 display")
         #expect(Machine(name: "Two", host: "two.local", virtualDisplays: 2).displayDescription == "2 displays")
+    }
+
+    @Test func sharedClipboardPreferenceAppliesOnlyToFreshViewers() async throws {
+        let fixture = try Fixture()
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer {
+            fixture.remove()
+            defaults.removePersistentDomain(forName: suite)
+        }
+        LauncherPreferences.registerDefaults(in: defaults)
+        let client = FakeScreenSharingClient()
+        let coordinator = SessionCoordinator(client: client, files: fixture.files, defaults: defaults)
+        let machine = Machine(name: "Office", host: "office.local")
+
+        func clipboardFlag() throws -> Bool? {
+            let file = try #require(client.launches.last?.document)
+            let data = try Data(contentsOf: file)
+            let plist = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
+            return (plist?["restorationAttributes"] as? [String: Any])?["autoClipboard"] as? Bool
+        }
+
+        await coordinator.open(machine)
+        #expect(try clipboardFlag() == true)
+        defaults.set(false, forKey: LauncherPreferences.sharedClipboardKey)
+        await coordinator.open(machine)
+        #expect(client.launches.count == 1)
+        #expect(try clipboardFlag() == true)
+
+        client.live.removeAll()
+        await coordinator.open(machine)
+        #expect(try clipboardFlag() == false)
     }
 
     @Test func removedMacsLoseTheirConnectionDocuments() async throws {

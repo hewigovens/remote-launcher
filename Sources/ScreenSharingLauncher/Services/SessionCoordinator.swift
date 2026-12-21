@@ -8,10 +8,16 @@ final class SessionCoordinator {
     private(set) var opening: Set<String> = []
     var errorMessage: String?
     private let client: any ScreenSharingClient
+    private let defaults: UserDefaults
     private let files: LauncherFiles
     private var documentsDirectory: URL { files.directory.appendingPathComponent("Connections", isDirectory: true) }
 
-    init(client: any ScreenSharingClient = SystemScreenSharingClient(), files: LauncherFiles = .application) {
+    init(
+        client: any ScreenSharingClient = SystemScreenSharingClient(),
+        files: LauncherFiles = .application,
+        defaults: UserDefaults = .standard
+    ) {
+        self.defaults = defaults
         self.client = client
         self.files = files
         do {
@@ -34,7 +40,8 @@ final class SessionCoordinator {
             }
             sessions.removeValue(forKey: key)
             let document = documentsDirectory.appendingPathComponent("\(machine.id.uuidString).vncloc")
-            try files.write(ConnectionDocument.data(for: machine), to: document)
+            let sharedClipboard = defaults.bool(forKey: LauncherPreferences.sharedClipboardKey)
+            try files.write(ConnectionDocument.data(for: machine, sharedClipboard: sharedClipboard), to: document)
             let record = try await client.launch(document: document, endpointKey: key)
             sessions[key] = record
             // Keep the in-memory process even if persisting it fails: a retry must reuse it.

@@ -3,9 +3,11 @@ import AppKit
 enum LauncherPreferences {
     static let showInDockKey = "showInDock"
     static let showInMenuBarKey = "showInMenuBar"
+    static let sharedClipboardKey = "useSharedClipboard"
 
-    static func registerDefaults() {
-        UserDefaults.standard.register(defaults: [
+    static func registerDefaults(in defaults: UserDefaults = .standard) {
+        defaults.register(defaults: [
+            sharedClipboardKey: true,
             showInDockKey: true,
             showInMenuBarKey: true,
         ])

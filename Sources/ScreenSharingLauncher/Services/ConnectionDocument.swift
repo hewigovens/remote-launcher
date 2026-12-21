@@ -1,7 +1,7 @@
 import Foundation
 
 struct ConnectionDocument {
-    static func data(for machine: Machine) throws -> Data {
+    static func data(for machine: Machine, sharedClipboard: Bool) throws -> Data {
         let machine = try machine.validated()
         let address = try machine.connectionURL.absoluteString
         // Match Screen Sharing 7's exported restoration state, alongside the URL's
@@ -16,6 +16,7 @@ struct ConnectionDocument {
                 // Screen Sharing 7.1 treats missing quality as 0. The sentinel 6
                 // leaves the viewer's default quality intact during restoration.
                 "quality": 6,
+                "autoClipboard": sharedClipboard,
                 "dynamicResolution": machine.virtualDisplays == 1,
             ],
         ]

@@ -84,6 +84,11 @@ display. Screen Sharing adjusts the remote resolution as you resize the window.
 Turn it off before connecting to keep the resolution fixed. This setting leaves
 open viewers and two-display connections unchanged.
 
+**Use Scaling** is on by default for new viewers. It fits the remote screen
+to the window without changing the remote resolution. Dynamic Resolution
+takes priority for a single display when enabled. Turn both settings off
+to view the remote screen at full size.
+
 | Shortcut | Action |
 | --- | --- |
 | ⌘N | Add a Mac |

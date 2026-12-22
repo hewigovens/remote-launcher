@@ -6,6 +6,7 @@ struct LauncherSettingsView: View {
     @AppStorage(LauncherPreferences.showInMenuBarKey) private var showInMenuBar = true
     @AppStorage(LauncherPreferences.sharedClipboardKey) private var sharedClipboard = true
     @AppStorage(LauncherPreferences.dynamicResolutionKey) private var dynamicResolution = true
+    @AppStorage(LauncherPreferences.scalingKey) private var scaling = true
 
     var body: some View {
         Form {
@@ -35,12 +36,17 @@ struct LauncherSettingsView: View {
                     isOn: $dynamicResolution,
                     detail: "Match one virtual display to the window size."
                 )
+
+                settingsToggle(
+                    "Use Scaling", systemImage: "arrow.down.right.and.arrow.up.left", isOn: $scaling,
+                    detail: "Fit the screen when resolution is fixed."
+                )
             }
         }
         .formStyle(.grouped)
         .background(SettingsFocusReset())
         .scrollDisabled(true)
-        .frame(width: 420, height: 280)
+        .frame(width: 420, height: 338)
     }
 
     private func settingsToggle(

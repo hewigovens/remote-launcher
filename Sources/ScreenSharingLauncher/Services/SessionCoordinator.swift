@@ -43,7 +43,8 @@ final class SessionCoordinator {
             let data = try ConnectionDocument.data(
                 for: machine,
                 sharedClipboard: defaults.bool(forKey: LauncherPreferences.sharedClipboardKey),
-                dynamicResolution: defaults.bool(forKey: LauncherPreferences.dynamicResolutionKey)
+                dynamicResolution: defaults.bool(forKey: LauncherPreferences.dynamicResolutionKey),
+                scaling: defaults.bool(forKey: LauncherPreferences.scalingKey)
             )
             try files.write(data, to: document)
             let record = try await client.launch(document: document, endpointKey: key)

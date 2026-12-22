@@ -1,7 +1,7 @@
 import Foundation
 
 struct ConnectionDocument {
-    static func data(for machine: Machine, sharedClipboard: Bool, dynamicResolution: Bool) throws -> Data {
+    static func data(for machine: Machine, sharedClipboard: Bool, dynamicResolution: Bool, scaling: Bool) throws -> Data {
         let machine = try machine.validated()
         let address = try machine.connectionURL.absoluteString
         // Match Screen Sharing 7's exported restoration state, alongside the URL's
@@ -17,6 +17,8 @@ struct ConnectionDocument {
                 // leaves the viewer's default quality intact during restoration.
                 "quality": 6,
                 "autoClipboard": sharedClipboard,
+                // Screen Sharing 7.1 gives Dynamic Resolution priority over scaling.
+                "scalingMode": scaling ? 1 : 0,
                 "dynamicResolution": dynamicResolution && machine.virtualDisplays == 1,
             ],
         ]

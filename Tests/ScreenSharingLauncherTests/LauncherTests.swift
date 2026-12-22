@@ -178,7 +178,7 @@ struct LauncherTests {
 
     @Test func connectionDocumentRequestsHighPerformanceWithoutPassword() throws {
         let machine = Machine(name: "Office", host: "office.local", username: "a user@work", virtualDisplays: 2)
-        let data = try ConnectionDocument.data(for: machine, sharedClipboard: true, dynamicResolution: true)
+        let data = try ConnectionDocument.data(for: machine, sharedClipboard: true, dynamicResolution: true, scaling: true)
         let plist = try #require(PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any])
         let urlString = try #require(plist["URL"] as? String)
         let url = try #require(URL(string: urlString))
@@ -193,8 +193,10 @@ struct LauncherTests {
         #expect(attributes["autoClipboard"] as? Bool == true)
         #expect(attributes["dynamicResolution"] as? Bool == false)
         #expect(attributes["targetAddress"] as? String == url.absoluteString)
+        #expect(attributes["scalingMode"] as? Int == 1)
+
         let single = try ConnectionDocument.data(
-            for: Machine(name: "One", host: "one.local"), sharedClipboard: false, dynamicResolution: true
+            for: Machine(name: "One", host: "one.local"), sharedClipboard: false, dynamicResolution: true, scaling: true
         )
         let singlePlist = try #require(PropertyListSerialization.propertyList(from: single, format: nil) as? [String: Any])
         let singleAttributes = try #require(singlePlist["restorationAttributes"] as? [String: Any])
@@ -240,33 +242,44 @@ struct LauncherTests {
         let coordinator = SessionCoordinator(client: client, files: fixture.files, defaults: defaults)
         let machine = Machine(name: "Office", host: "office.local")
 
-        func flag(_ key: String) throws -> Bool? {
+        func attribute(_ key: String) throws -> Any? {
             let file = try #require(client.launches.last?.document)
             let data = try Data(contentsOf: file)
             let plist = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
-            return (plist?["restorationAttributes"] as? [String: Any])?[key] as? Bool
+            return (plist?["restorationAttributes"] as? [String: Any])?[key]
         }
 
         await coordinator.open(machine)
-        #expect(try flag("autoClipboard") == true)
-        #expect(try flag("dynamicResolution") == true)
+        #expect(try attribute("autoClipboard") as? Bool == true)
+        #expect(try attribute("dynamicResolution") as? Bool == true)
+        #expect(try attribute("scalingMode") as? Int == 1)
+        defaults.set(false, forKey: LauncherPreferences.scalingKey)
         defaults.set(false, forKey: LauncherPreferences.sharedClipboardKey)
         defaults.set(false, forKey: LauncherPreferences.dynamicResolutionKey)
         await coordinator.open(machine)
         #expect(client.launches.count == 1)
-        #expect(try flag("autoClipboard") == true)
-        #expect(try flag("dynamicResolution") == true)
+        #expect(try attribute("scalingMode") as? Int == 1)
+        #expect(try attribute("autoClipboard") as? Bool == true)
+        #expect(try attribute("dynamicResolution") as? Bool == true)
 
         client.live.removeAll()
         await coordinator.open(machine)
-        #expect(try flag("dynamicResolution") == false)
-        #expect(try flag("autoClipboard") == false)
+        #expect(try attribute("dynamicResolution") as? Bool == false)
+        #expect(try attribute("autoClipboard") as? Bool == false)
+
+        #expect(try attribute("scalingMode") as? Int == 0)
+
+        defaults.set(true, forKey: LauncherPreferences.scalingKey)
+        client.live.removeAll()
+        await coordinator.open(machine)
+        #expect(try attribute("scalingMode") as? Int == 1)
+        #expect(try attribute("dynamicResolution") as? Bool == false)
 
         defaults.set(true, forKey: LauncherPreferences.dynamicResolutionKey)
         client.live.removeAll()
         await coordinator.open(machine)
-        #expect(try flag("autoClipboard") == false)
-        #expect(try flag("dynamicResolution") == true)
+        #expect(try attribute("autoClipboard") as? Bool == false)
+        #expect(try attribute("dynamicResolution") as? Bool == true)
     }
 
     @Test func removedMacsLoseTheirConnectionDocuments() async throws {
